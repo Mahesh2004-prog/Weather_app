@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Simple Weather App</title>
+  <style>
+    :root{
+      --bg:#0f1724;
+      --card:#0b1220;
+      --accent:#7dd3fc;
+      --glass: rgba(255,255,255,0.04);
+      --muted: #94a3b8;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,#071021 0%, #081126 40%, #0b1724 100%);color:#e6eef8;padding:24px;
+    }
+    .app{
+      width:100%;max-width:760px;background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));border-radius:16px;padding:20px;box-shadow:0 8px 30px rgba(2,6,23,0.6);
+      display:grid;grid-template-columns:1fr 320px;gap:18px;align-items:start;
+    }
+    @media (max-width:820px){.app{grid-template-columns:1fr;}}
+    .search{
+      display:flex;gap:10px;margin-bottom:12px;align-items:center
+    }
+    .search input{
+      flex:1;padding:12px 14px;border-radius:10px;border:1px solid rgba(255,255,255,0.04);background:var(--glass);color:inherit;font-size:16px;outline:none
+    }
+    .search button{
+      padding:10px 14px;border-radius:10px;border:none;background:linear-gradient(90deg,var(--accent),#60a5fa);color:#04233b;font-weight:700;cursor:pointer
+    }
+    .info-card{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));border-radius:12px;padding:18px;}
+    .current{
+      display:flex;gap:18px;align-items:center;
+    }
+    .temp{
+      font-size:48px;font-weight:700;line-height:1;color:#fff
+    }
+    .cond{font-size:16px;color:var(--muted)}
+    .location{font-weight:600;font-size:18px}
+    .extra{margin-top:12px;display:flex;gap:12px;flex-wrap:wrap}
+    .tile{background:rgba(255,255,255,0.02);padding:10px;border-radius:10px;min-width:110px;text-align:center}
+    .small{font-size:13px;color:var(--muted)}
+    .right-panel{display:flex;flex-direction:column;gap:12px}
+    .meta{display:flex;justify-content:space-between;align-items:center}
+    .loading{opacity:0.9}
+    .error{color:#ffd2d2;background:#4b1515;padding:10px;border-radius:8px}
+    footer{margin-top:14px;font-size:12px;color:var(--muted)}
+    .icon{width:86px;height:86px}
+  </style>
+</head>
+<body>
+  <main class="app" role="main">
+    <section>
+      <div class="search">
+        <input id="cityInput" type="text" placeholder="Enter city (e.g. London, New York)" aria-label="City name" />
+        <button id="searchBtn">Get Weather</button>
+      </div>
+
+      <div id="result" class="info-card">
+        <div id="placeholder">
+          <p style="margin:0;color:var(--muted)">Type a city and press <strong>Get Weather</strong> (or Enter). This app uses the WeatherAPI endpoint you provided.</p>
+        </div>
+
+        <div id="weather" style="display:none">
+          <div class="current">
+            <div>
+              <div class="location" id="locName">City, Region</div>
+              <div class="cond" id="condText">Condition</div>
+              <div style="margin-top:8px"><span class="temp" id="tempC">0°C</span> <span class="small" id="tempF">0°F</span></div>
+            </div>
+            <div style="margin-left:auto;text-align:center">
+              <img id="condIcon" class="icon" src="" alt="weather icon" />
+              <div class="small" id="localTime">Local time</div>
+            </div>
+          </div>
+
+          <div class="extra" id="extras">
+            <div class="tile"><div class="small">Feels like</div><div id="feels">0°C</div></div>
+            <div class="tile"><div class="small">Humidity</div><div id="humidity">0%</div></div>
+            <div class="tile"><div class="small">Wind</div><div id="wind">0 kph</div></div>
+            <div class="tile"><div class="small">Cloud</div><div id="cloud">0%</div></div>
+            <div class="tile"><div class="small">Pressure</div><div id="pressure">0 mb</div></div>
+            <div class="tile"><div class="small">UV Index</div><div id="uv">0</div></div>
+          </div>
+
+        </div>
+
+        <div id="errorBox" style="display:none;margin-top:12px" class="error"></div>
+
+      </div>
+
+      <footer>
+        Live data from WeatherAPI (current weather). Built with HTML, CSS & JavaScript.
+      </footer>
+    </section>
+
+    <aside class="right-panel">
+      <div class="meta info-card">
+        <div>
+          <strong>Quick tips</strong>
+          <div class="small">Try city names, postal codes or coordinates (lat,lon).</div>
+        </div>
+      </div>
+
+      <div class="info-card">
+        <strong>About</strong>
+        <p class="small" style="margin:8px 0 0 0">This single-file app calls the WeatherAPI endpoint you provided. The API key is embedded in the fetch URL you gave; for production remove it from client-side code and use a server proxy.</p>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    // ====== CONFIG (uses the URL you provided) ======
+    // IMPORTANT: you already gave the full URL with an API key. We'll build the request from that base
+    const API_KEY = 'f6ac2df67503428aa66161823252811';
+    const BASE = 'http://api.weatherapi.com/v1/current.json';
+
+    // ====== UI refs ======
+    const cityInput = document.getElementById('cityInput');
+    const searchBtn = document.getElementById('searchBtn');
+    const weatherPane = document.getElementById('weather');
+    const placeholder = document.getElementById('placeholder');
+    const errorBox = document.getElementById('errorBox');
+
+    const locName = document.getElementById('locName');
+    const condText = document.getElementById('condText');
+    const condIcon = document.getElementById('condIcon');
+    const tempC = document.getElementById('tempC');
+    const tempF = document.getElementById('tempF');
+    const localTime = document.getElementById('localTime');
+
+    const feels = document.getElementById('feels');
+    const humidity = document.getElementById('humidity');
+    const wind = document.getElementById('wind');
+    const cloud = document.getElementById('cloud');
+    const pressure = document.getElementById('pressure');
+    const uv = document.getElementById('uv');
+
+    // helper to show errors
+    function showError(msg){
+      errorBox.style.display = 'block';
+      errorBox.textContent = msg;
+      weatherPane.style.display = 'none';
+    }
+    function clearError(){ errorBox.style.display = 'none'; errorBox.textContent = ''; }
+
+    // Build URL safely: encode q param
+    function buildUrl(q){
+      const url = new URL(BASE);
+      url.searchParams.set('key', API_KEY);
+      url.searchParams.set('q', q);
+      url.searchParams.set('aqi', 'yes');
+      return url.toString();
+    }
+
+    async function fetchWeather(q){
+      clearError();
+      if(!q || !q.trim()) { showError('Please enter a city name or coordinates.'); return; }
+      const url = buildUrl(q.trim());
+
+      // show loading placeholder
+      placeholder.innerHTML = '<div class="loading">Loading…</div>';
+      weatherPane.style.display = 'none';
+
+      try{
+        const res = await fetch(url);
+        if(!res.ok){
+          const text = await res.text();
+          throw new Error('Server returned ' + res.status + ': ' + (text || res.statusText));
+        }
+        const data = await res.json();
+        // Basic validation
+        if(data && data.location && data.current){
+          renderWeather(data);
+        } else {
+          throw new Error('Unexpected API response format');
+        }
+      }catch(err){
+        showError('Could not fetch weather: ' + err.message);
+      } finally{
+        placeholder.style.display = weatherPane.style.display === 'none' ? 'block' : 'none';
+      }
+    }
+
+    function renderWeather(data){
+      // Show panel
+      weatherPane.style.display = 'block';
+      placeholder.style.display = 'none';
+
+      // location & time
+      const loc = data.location;
+      const cur = data.current;
+      locName.textContent = `${loc.name}, ${loc.region || loc.country}`;
+      localTime.textContent = `Local: ${loc.localtime}`;
+
+      // condition & icon
+      condText.textContent = cur.condition && cur.condition.text ? cur.condition.text : 'Unknown';
+      condIcon.src = cur.condition && cur.condition.icon ? 'https:' + cur.condition.icon : '';
+      condIcon.alt = cur.condition && cur.condition.text ? cur.condition.text : 'weather icon';
+
+      // temps
+      tempC.textContent = `${roundDigits(cur.temp_c,1)}°C`;
+      tempF.textContent = `${roundDigits(cur.temp_f,1)}°F`;
+
+      // extras
+      feels.textContent = `${roundDigits(cur.feelslike_c,1)}°C`;
+      humidity.textContent = `${cur.humidity}%`;
+      wind.textContent = `${cur.wind_kph} kph`;
+      cloud.textContent = `${cur.cloud}%`;
+      pressure.textContent = `${cur.pressure_mb} mb`;
+      uv.textContent = `${cur.uv}`;
+
+      clearError();
+    }
+
+    function roundDigits(n, d=0){
+      const p = Math.pow(10,d);
+      return Math.round((n + Number.EPSILON) * p) / p;
+    }
+
+    // event handlers
+    searchBtn.addEventListener('click', ()=> fetchWeather(cityInput.value));
+    cityInput.addEventListener('keydown', (e)=>{ if(e.key === 'Enter') fetchWeather(cityInput.value); });
+
+    // Optional: prefill with London as an example
+    cityInput.value = 'London';
+    // Uncomment next line to auto-run on load
+    // fetchWeather(cityInput.value);
+  </script>
+</body>
+</html>
